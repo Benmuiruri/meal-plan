@@ -132,6 +132,7 @@ export async function flushSave() {
 // land, retryable) | save-unknown (transport: only a resync knows — lock the
 // UI into it) | load-failed (frozen, next draft failed — lock) | done.
 let saveWeekInFlight = false;
+export const saveWeekBusy = () => saveWeekInFlight;
 export async function performSaveWeek(todayMonday, waitCeilingMs = 15000) {
   if (saveWeekInFlight) return { outcome: 'busy' };
   saveWeekInFlight = true;
