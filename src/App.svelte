@@ -6,6 +6,7 @@
   import QuestionSheet from './QuestionSheet.svelte';
   import ChooseMeals from './ChooseMeals.svelte';
   import Menu from './Menu.svelte';
+  import Budget from './Budget.svelte';
   import MealSheet from './MealSheet.svelte';
 
   const tabs = [
@@ -76,7 +77,7 @@
           {/if}
         </div>
       {/if}
-      {#if app.route === 'pick'}<ChooseMeals />{:else if app.route === 'week'}<Menu />{/if}
+      {#if app.route === 'pick'}<ChooseMeals />{:else if app.route === 'week'}<Menu />{:else if app.route === 'budget'}<Budget />{/if}
       <nav class="tabbar">
         {#each tabs as tab}
           <a href="#/{tab.key}" class:is-active={app.route === tab.key}>{@html tab.icon}<span>{tab.label}</span></a>

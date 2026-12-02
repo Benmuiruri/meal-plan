@@ -29,9 +29,11 @@ document.addEventListener('click', (event) => {
 }, true);
 
 // Use on an element: holding it (or a right-click, which is how Android
-// reports a hold) calls onHold.
+// reports a hold) calls onHold. A part marked data-no-hold keeps its own hold.
 export function longPress(node, onHold) {
+  const keepsItsHold = (event) => event.target.closest('[data-no-hold]');
   function start(event) {
+    if (keepsItsHold(event)) return;
     if (event.button !== 0) return; // right-button holds arrive as contextmenu
     press = {
       x: event.clientX,
@@ -40,6 +42,7 @@ export function longPress(node, onHold) {
     };
   }
   function menu(event) {
+    if (keepsItsHold(event)) return;
     event.preventDefault();
     onHold();
   }

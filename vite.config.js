@@ -13,5 +13,6 @@ export default defineConfig({
     include: ['src/**/*.test.js'],
     // jsdom makes Svelte compile for the browser; in node, $state is a plain object
     environment: 'jsdom',
+    setupFiles: ['src/test-setup.js'],
   },
 });
