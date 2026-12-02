@@ -109,3 +109,23 @@ export async function start(makeClient) {
       : 'Could not start — check your connection and try again.';
   }
 }
+
+// Sign in with the shared household credentials, then load the data.
+export async function signIn(email, password) {
+  const { data, error } = await db.client.auth.signInWithPassword({ email, password });
+  if (error) {
+    state.signinEmail = email; // kept, so only the password needs retyping
+    // key on the stable error code, with the message as a fallback for older responses
+    state.errorMsg = (error.code === 'invalid_credentials' || error.message === 'Invalid login credentials')
+      ? 'Wrong email or password.'
+      : error.message;
+    return false;
+  }
+  state.errorMsg = '';
+  state.signinEmail = ''; // never pre-fill a future sign-in with a failed address
+  state.session = data.session;
+  // not left to the SIGNED_IN event: a stalled one would strand the loading screen
+  state.phase = 'loading';
+  loadData();
+  return true;
+}

@@ -5,7 +5,7 @@ import { test, beforeEach } from 'vitest';
 import assert from 'node:assert/strict';
 import { db } from './db.js';
 import {
-  state, scheduleSave, flushSave, performSaveWeek, signIn, confirmSheet, settleConfirm, noticeSheet,
+  state, scheduleSave, flushSave, performSaveWeek, confirmSheet, settleConfirm, noticeSheet,
 } from './store.svelte.js';
 import { clearPicks, changeWeekStart, retryBrokenPhotos } from './meals.js';
 import { removeStaple, addGroceryItem, promoteOneOffs } from './budget.js';
@@ -27,39 +27,6 @@ beforeEach(() => {
     groceries: [{ id: 'g1', stapleId: 's1', name: 'Eggs', price: 100, checked: false }],
   };
   db.client = fakeWeeksClient();
-});
-
-const authClient = (result) => ({ auth: { signInWithPassword: async () => result } });
-
-test('signIn maps invalid credentials to a friendly error by stable code', async () => {
-  db.client = authClient({ data: {}, error: { code: 'invalid_credentials', message: 'anything Supabase says' } });
-  assert.equal(await signIn('a@b.com', 'wrong'), false);
-  assert.equal(state.errorMsg, 'Wrong email or password.');
-  assert.equal(state.signinEmail, 'a@b.com');  // survives the form re-render
-  assert.equal(state.session, null);
-});
-
-test('signIn falls back to matching the legacy message when no code is present', async () => {
-  db.client = authClient({ data: {}, error: { message: 'Invalid login credentials' } });
-  assert.equal(await signIn('a@b.com', 'wrong'), false);
-  assert.equal(state.errorMsg, 'Wrong email or password.');
-});
-
-test('signIn surfaces other auth errors verbatim', async () => {
-  db.client = authClient({ data: {}, error: { code: 'over_request_rate_limit', message: 'Too many requests' } });
-  assert.equal(await signIn('a@b.com', 'pw'), false);
-  assert.equal(state.errorMsg, 'Too many requests');
-});
-
-test('signIn success stores the session, clears the error and the kept email', async () => {
-  state.errorMsg = 'stale';
-  state.signinEmail = 'typoed@example.com';   // left over from a failed attempt
-  const session = { user: { id: 'u1' } };
-  db.client = authClient({ data: { session }, error: null });
-  assert.equal(await signIn('a@b.com', 'right'), true);
-  assert.equal(state.session, session);
-  assert.equal(state.errorMsg, '');
-  assert.equal(state.signinEmail, '', 'a failed address must not pre-fill a future sign-in');
 });
 
 test('saveWeek restores a vanished row on the natural key and adopts the canonical id', async () => {

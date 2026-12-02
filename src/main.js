@@ -1,6 +1,7 @@
 import { mount } from 'svelte';
 import { createClient } from '@supabase/supabase-js';
 import App from './App.svelte';
+import './app.css';
 import { CONFIG } from './config.js';
 import { start } from './startup.js';
 

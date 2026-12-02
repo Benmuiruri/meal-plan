@@ -4,7 +4,7 @@ import { test, beforeEach, afterEach, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { db } from './db.js';
 import { state, confirmSheet, settleConfirm, scheduleSave, flushSave } from './store.svelte.js';
-import { start, loadData, resync, showScreen } from './startup.js';
+import { start, loadData, resync, showScreen, signIn } from './startup.js';
 
 Object.defineProperty(document, 'visibilityState', { value: 'visible', writable: true });
 
@@ -33,6 +33,8 @@ beforeEach(() => {
   document.visibilityState = 'visible';
   state.phase = 'loading';
   state.session = null;
+  state.errorMsg = '';
+  state.signinEmail = '';
   state.meals = [];
   state.staples = [];
   state.week = null;
@@ -232,4 +234,39 @@ test('a tab sent to the background sends a waiting save at once, and sends nothi
   scheduleSave();
   document.dispatchEvent(new Event('visibilitychange'));
   assert.equal(db.saveWeek.mock.calls.length, 1);
+});
+
+const authClient = (result) => ({ auth: { signInWithPassword: async () => result } });
+
+test('signIn maps invalid credentials to a friendly error by stable code', async () => {
+  db.client = authClient({ data: {}, error: { code: 'invalid_credentials', message: 'anything Supabase says' } });
+  assert.equal(await signIn('a@b.com', 'wrong'), false);
+  assert.equal(state.errorMsg, 'Wrong email or password.');
+  assert.equal(state.signinEmail, 'a@b.com');  // survives the form re-render
+  assert.equal(state.session, null);
+});
+
+test('signIn falls back to matching the legacy message when no code is present', async () => {
+  db.client = authClient({ data: {}, error: { message: 'Invalid login credentials' } });
+  assert.equal(await signIn('a@b.com', 'wrong'), false);
+  assert.equal(state.errorMsg, 'Wrong email or password.');
+});
+
+test('signIn surfaces other auth errors verbatim', async () => {
+  db.client = authClient({ data: {}, error: { code: 'over_request_rate_limit', message: 'Too many requests' } });
+  assert.equal(await signIn('a@b.com', 'pw'), false);
+  assert.equal(state.errorMsg, 'Too many requests');
+});
+
+test('signIn success stores the session, clears the error and the kept email, and loads the data', async () => {
+  state.errorMsg = 'stale';
+  state.signinEmail = 'typoed@example.com';   // left over from a failed attempt
+  db.client = authClient({ data: { session }, error: null });
+  assert.equal(await signIn('a@b.com', 'right'), true);
+  assert.equal(state.session, session);
+  assert.equal(state.errorMsg, '');
+  assert.equal(state.signinEmail, '', 'a failed address must not pre-fill a future sign-in');
+  assert.equal(state.phase, 'loading', 'the loading screen shows without waiting for a sign-in event');
+  await vi.waitFor(() => assert.equal(state.phase, 'ready'));
+  assert.equal(state.week.id, 'w1');
 });

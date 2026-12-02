@@ -1,10 +1,12 @@
 import { defineConfig } from 'vitest/config';
 import { svelte } from '@sveltejs/vite-plugin-svelte';
+import { svelteTesting } from '@testing-library/svelte/vite';
 
 export default defineConfig({
   // GitHub Pages serves the site from /meal-plan/
   base: '/meal-plan/',
-  plugins: [svelte()],
+  // svelteTesting makes tests load Svelte's browser build and unmounts components after each test
+  plugins: [svelte(), svelteTesting()],
   build: { rollupOptions: { input: 'app.html' } },
   test: {
     // tests/app.test.mjs belongs to the old page and runs with `npm run test:old`
