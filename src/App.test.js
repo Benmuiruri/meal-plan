@@ -1,11 +1,12 @@
-// The app's frame: loading, setup, error and sign-in screens. Run with: npm test
+// The app's frame: the loading, setup, error and sign-in screens, and what sits
+// around every screen after sign-in. Run with: npm test
 
 import { test, beforeEach, afterEach, vi } from 'vitest';
 import assert from 'node:assert/strict';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { db } from './db.js';
-import { state } from './store.svelte.js';
+import { state, scheduleSave, flushSave, confirmSheet, noticeSheet, settleConfirm } from './store.svelte.js';
 import App from './App.svelte';
 
 const session = { user: { id: 'u1' } };
@@ -29,9 +30,14 @@ beforeEach(() => {
   db.client = { auth: { signInWithPassword: vi.fn(() => signInAnswer) } };
   vi.spyOn(db, 'loadLibrary').mockResolvedValue({ meals: [{ id: 'm1' }], staples: [{ id: 's1' }] });
   vi.spyOn(db, 'loadActiveWeek').mockResolvedValue(week);
+  vi.spyOn(db, 'saveWeek').mockResolvedValue();
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(async () => {
+  settleConfirm(false); // no test leaves a question open
+  await flushSave();    // or a save timer running
+  vi.restoreAllMocks();
+});
 
 const emailBox = () => screen.getByPlaceholderText('Email');
 const passwordBox = () => screen.getByPlaceholderText('Password');
@@ -116,4 +122,142 @@ test('pressing the show-password button does not take the caret out of the passw
   render(App);
   const notPrevented = await fireEvent.mouseDown(screen.getByRole('button', { name: 'Show password' }));
   assert.equal(notPrevented, false, 'the press is cancelled, so focus and the phone keyboard stay put');
+});
+
+// ── after sign-in ──────────────────────────────────────────────────────
+
+function renderSignedIn() {
+  state.phase = 'ready';
+  state.route = 'pick';
+  state.saveStatus = 'saved';
+  state.saveErrorPermanent = false;
+  state.week = structuredClone(week);
+  state.editId = null;
+  state.addOpen = false;
+  state.mealSaving = false;
+  return render(App);
+}
+
+const banner = () => screen.queryByRole('status');
+
+// jsdom has no `inert` attribute, so read the property Svelte sets, on the element or any parent
+function walledOff(el) {
+  for (let at = el; at; at = at.parentElement) if (at.inert) return true;
+  return false;
+}
+
+test('a failed save shows Not saved and a banner with Retry; the next edit clears the banner at once', async () => {
+  db.saveWeek.mockRejectedValue({ message: 'network down' });
+  renderSignedIn();
+  assert.ok(screen.getByText('Saved'));
+  assert.equal(banner(), null);
+  await flushSave();
+  await tick();
+  assert.ok(screen.getByText('Not saved'));
+  assert.match(banner().textContent, /Couldn't save — check your connection/);
+  assert.ok(screen.getByRole('button', { name: 'Retry' }));
+  scheduleSave();
+  await tick();
+  assert.equal(banner(), null);
+  assert.ok(screen.getByText('Saving'));
+});
+
+test('Retry sends the save again: a second failure keeps the same button in focus, a success removes the banner', async () => {
+  db.saveWeek.mockRejectedValue({ message: 'network down' });
+  renderSignedIn();
+  await flushSave();
+  await tick();
+  const retry = screen.getByRole('button', { name: 'Retry' });
+  retry.focus();
+  await fireEvent.click(retry);
+  await vi.waitFor(() => assert.equal(db.saveWeek.mock.calls.length, 2));
+  await tick();
+  assert.equal(screen.getByRole('button', { name: 'Retry' }), retry, 'the banner is not rebuilt');
+  assert.equal(document.activeElement, retry);
+  db.saveWeek.mockResolvedValue();
+  await fireEvent.click(retry);
+  await vi.waitFor(() => assert.equal(banner(), null));
+  assert.ok(screen.getByText('Saved'));
+});
+
+test('a save that can never succeed offers Reload, not Retry, and admits what is lost', async () => {
+  db.saveWeek.mockRejectedValue({ message: 'network down' });
+  renderSignedIn();
+  await flushSave();
+  db.saveWeek.mockRejectedValue({ permanent: true, message: 'row gone' });
+  await flushSave();
+  await tick();
+  assert.ok(screen.getByRole('button', { name: 'Reload' }));
+  assert.equal(screen.queryByRole('button', { name: 'Retry' }), null);
+  assert.match(banner().textContent, /unsaved changes will be lost/);
+});
+
+test('the tab bar links to the five screens and marks the open one', async () => {
+  renderSignedIn();
+  const links = screen.getAllByRole('link');
+  assert.deepEqual(links.map((a) => [a.textContent.trim(), a.getAttribute('href')]), [
+    ['Choose meals', '#/pick'], ['Menu', '#/week'], ['Budget', '#/budget'], ['Summary', '#/summary'], ['History', '#/history'],
+  ]);
+  state.route = 'budget';
+  await tick();
+  assert.deepEqual(links.filter((a) => a.classList.contains('is-active')).map((a) => a.textContent.trim()), ['Budget']);
+});
+
+test('a question covers the app, starts on Cancel, and each button gives its answer', async () => {
+  renderSignedIn();
+  const menuTab = screen.getByRole('link', { name: 'Menu' });
+  assert.equal(walledOff(menuTab), false);
+  const asked = confirmSheet({ title: 'Save this week?', body: 'It moves to History.', confirmLabel: 'Save week' });
+  await tick();
+  const sheet = screen.getByRole('dialog', { name: 'Save this week?' });
+  assert.ok(screen.getByText('It moves to History.'));
+  assert.equal(document.activeElement, screen.getByRole('button', { name: 'Cancel' }), 'the safe answer has the focus');
+  assert.equal(walledOff(menuTab), true, 'nothing under the question can be tapped');
+  assert.equal(walledOff(sheet), false);
+  await fireEvent.click(screen.getByRole('button', { name: 'Save week' }));
+  assert.equal(await asked, true);
+  assert.equal(screen.queryByRole('dialog'), null);
+  assert.equal(walledOff(menuTab), false, 'an answered question gives the app back');
+
+  const again = confirmSheet({ title: 'Save this week?', body: '', confirmLabel: 'Save week' });
+  await tick();
+  await fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  assert.equal(await again, false);
+
+  const third = confirmSheet({ title: 'Save this week?', body: '', confirmLabel: 'Save week' });
+  await tick();
+  await fireEvent.click(document.querySelector('.sheet-backdrop'));
+  assert.equal(await third, false, 'a tap outside the sheet is a no');
+});
+
+test('a notice has one button, Okay, and starts on it, even when it lands over an open question', async () => {
+  renderSignedIn();
+  const asked = confirmSheet({ title: 'Archive Steak?', body: '', confirmLabel: 'Archive' });
+  await tick();
+  noticeSheet({ title: 'Not saved', body: "The week wasn't saved." });
+  await tick();
+  assert.equal(document.activeElement, screen.getByRole('button', { name: 'Okay' }));
+  assert.equal(screen.queryByRole('button', { name: 'Cancel' }), null);
+  assert.equal(await asked, false, 'the question it replaced is answered no');
+  await fireEvent.click(screen.getByRole('button', { name: 'Okay' }));
+  assert.equal(screen.queryByRole('dialog'), null);
+});
+
+test('Escape answers an open question first, then closes the meal editor, but not while its save is running', async () => {
+  renderSignedIn();
+  state.editId = 'm1';
+  const asked = confirmSheet({ title: 'Archive Steak?', body: '', confirmLabel: 'Archive' });
+  await tick();
+  await fireEvent.keyDown(document, { key: 'Escape' });
+  assert.equal(await asked, false);
+  assert.equal(state.editId, 'm1', 'the question was on top, so only it closes');
+  state.mealSaving = true;
+  await fireEvent.keyDown(document, { key: 'Escape' });
+  assert.equal(state.editId, 'm1');
+  state.mealSaving = false;
+  await fireEvent.keyDown(document, { key: 'Escape' });
+  assert.equal(state.editId, null);
+  state.addOpen = true;
+  await fireEvent.keyDown(document, { key: 'Escape' });
+  assert.equal(state.addOpen, false);
 });
