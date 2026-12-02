@@ -1,12 +1,12 @@
-// Domain-layer tests. Run with: node --test tests/domain.test.mjs
+// Domain-layer tests. Run with: npm test
 
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
 import {
   DAY_KEYS, PICK_TARGET, SEED_MAINS, SEED_BREAKFASTS, parseMoney,
   currentMonday, mondayOf, addDays, nextDraftStart, currentRoute, picksComplete,
   menuReady, reconcileDays, swapSlots, lunchFor, computeTotals, budgetTone,
-} from '../src/domain.js';
+} from './domain.js';
 
 const week = (over = {}) => ({
   budget: null, picks: { mains: [], breakfasts: [] }, days: {},

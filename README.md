@@ -44,7 +44,9 @@ Then open <http://localhost:8765> in your browser.
 To run the tests:
 
 ```bash
-node --test tests/*.mjs
+npm install
+npm test
+npm run test:old
 ```
 
 The thinking behind the design is written down in
