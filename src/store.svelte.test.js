@@ -6,8 +6,9 @@ import assert from 'node:assert/strict';
 import { db } from './db.js';
 import {
   state, scheduleSave, flushSave, performSaveWeek, signIn, confirmSheet, settleConfirm, noticeSheet,
-  clearPicks, changeWeekStart, removeStaple, addGroceryItem, promoteOneOffs, reviveDeadImages,
 } from './store.svelte.js';
+import { clearPicks, changeWeekStart, retryBrokenPhotos } from './meals.js';
+import { removeStaple, addGroceryItem, promoteOneOffs } from './budget.js';
 import { sleep, fakeWeeksClient, fakeWeeksReader, fakeDeleteTable, fakeStaplesTable } from './test-fakes.js';
 
 // jsdom's visibilityState is read-only; the tests set it the way the old fake page allowed
@@ -146,11 +147,11 @@ test('a flush deferred behind an in-flight request fires immediately once the ta
   }
 });
 
-test('reviveDeadImages clears every dead flag and reports whether any were set', () => {
-  state.meals = [{ id: 'a', imageDead: true }, { id: 'b' }, { id: 'c', imageDead: true }];
-  assert.equal(reviveDeadImages(), true);
-  assert.ok(state.meals.every((m) => !('imageDead' in m)));
-  assert.equal(reviveDeadImages(), false, 'nothing to revive → no render needed');
+test('retryBrokenPhotos clears every broken flag and reports whether any were set', () => {
+  state.meals = [{ id: 'a', photoBroken: true }, { id: 'b' }, { id: 'c', photoBroken: true }];
+  assert.equal(retryBrokenPhotos(), true);
+  assert.ok(state.meals.every((m) => !('photoBroken' in m)));
+  assert.equal(retryBrokenPhotos(), false, 'nothing to retry → no render needed');
 });
 
 test('a flushed save carries the week identity — a repointed Monday persists', async () => {

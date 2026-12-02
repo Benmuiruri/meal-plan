@@ -1,5 +1,4 @@
 import { db, isServerRejection } from './db.js';
-import { KIND_FOR_TAB, fmtDate, mondayOf, parseMoney, reconcileDays, withCeiling } from './domain.js';
 
 class AppState {
   phase = $state('loading');   // loading | config | signin | ready | error
@@ -74,83 +73,10 @@ export function noticeSheet({ title, body }) {
   });
 }
 
-// Starting a tab over. null is neither yes nor no: nothing was cleared, for
-// a reason that was not your answer.
-export async function clearPicks(tab) {
-  const week = state.week;
-  const count = week.picks[tab].length;
-  if (!count) return null;
-  const noun = KIND_FOR_TAB[tab];
-  if (!(await confirmSheet({
-    title: `Clear ${count} picked ${count === 1 ? noun : noun + 's'}?`,
-    body: 'The days they filled go back to empty.',
-    confirmLabel: 'Clear',
-  }))) return false;
-  // unreachable while the page stays inert under an open question and every
-  // teardown answers it first — the error lock, Escape, a back gesture, a
-  // sign-out. Kept because scheduleSave persists state.week, so a swap would
-  // save a week this question never named.
-  if (state.week !== week) {
-    noticeSheet({
-      title: 'The week moved on',
-      body: 'It reloaded while you were deciding — nothing was cleared.',
-    });
-    return null;
-  }
-  week.picks[tab] = [];
-  week.days = reconcileDays(week.picks, week.days);
-  scheduleSave();
-  return true;
-}
-
-// Repoint the draft to another Monday (any picked date snaps to its week's).
-// A Monday already saved in History refuses — delete the record there first.
-let weekPickInFlight = false;
-export async function changeWeekStart(raw) {
-  if (weekPickInFlight) return null;
-  const week = state.week;
-  // Only a real calendar date reaches the date maths. A degraded date input
-  // is a plain text field: free prose parses to Invalid Date (RangeError in
-  // mondayOf), and a shape-valid impossible day like 2026-02-30 silently
-  // ROLLS OVER to March — the round-trip catches both.
-  const t = Date.parse(raw + 'T00:00:00Z');
-  if (Number.isNaN(t) || new Date(t).toISOString().slice(0, 10) !== raw) return null;
-  const monday = mondayOf(raw);
-  if (monday === week.week_start) return null;
-  weekPickInFlight = true;
-  try {
-    // the saved-week lookup reuses the History cache and seeds it in return
-    const saved = state.history ?? await withCeiling(db.listSavedWeeks());
-    if (state.week !== week) return null; // the week moved on mid-lookup
-    state.history = saved;
-    // loadHistory early-returns on a populated cache, so a stale failure
-    // would stay painted over rows this lookup just proved loadable
-    state.historyError = '';
-    if (saved.some((s) => s.week_start === monday)) {
-      noticeSheet({
-        title: 'That week is already saved',
-        body: `The week of ${fmtDate(monday)} is in History — delete it there first, then pick it again.`,
-      });
-      return false;
-    }
-    week.week_start = monday;
-    scheduleSave();
-    return true;
-  } catch {
-    noticeSheet({
-      title: "Can't check that week",
-      body: 'Saved weeks could not be looked up — check your connection and try again.',
-    });
-    return null;
-  } finally {
-    weekPickInFlight = false;
-  }
-}
-
 // A timed-out write is abandoned, not cancelled — it may still land. Freeing
 // the sheet would let a second write race it, so the app locks into a resync,
 // which is the only thing that can tell what the server actually holds.
-function lockOnUnknownWrite(err) {
+export function lockOnUnknownWrite(err) {
   if (!err?.timedOut) return false;
   settleConfirm(false); // the error screen replaces any open question — answer it, don't strand its flow
   state.editId = null;
@@ -161,98 +87,6 @@ function lockOnUnknownWrite(err) {
   state.errorTitle = "Can't confirm";
   state.errorMsg = "Couldn't tell whether that change landed — it took too long to answer. Tap Try again to read the truth from Supabase.";
   return true;
-}
-
-// Gone for good, and off this week's list too. Saved weeks keep their own
-// copy of each name and price, so History is untouched.
-export async function removeStaple(id) {
-  const staple = state.staples.find((s) => s.id === id);
-  if (!staple || state.stapleSaving) return null;
-  if (!(await confirmSheet({
-    title: `Remove ${staple.name} from your staples?`,
-    body: "It comes off this week's list too. You can add it again any time.",
-    confirmLabel: 'Remove',
-  }))) return false;
-  state.stapleSaving = true;
-  try {
-    await withCeiling(db.deleteStaple(id));
-    state.staples = state.staples.filter((s) => s.id !== id);
-    state.week.groceries = state.week.groceries.filter((g) => g.stapleId !== id);
-    scheduleSave();
-    return true;
-  } catch (err) {
-    if (lockOnUnknownWrite(err)) return null;
-    noticeSheet({
-      title: "Couldn't remove it",
-      body: `${staple.name} is still a staple: ${err.message ?? 'no connection'}`,
-    });
-    return null;
-  } finally {
-    state.stapleSaving = false;
-  }
-}
-
-// Shared by Add an item and the load-time conversion: a known name (any case)
-// ticks that staple, a price replaces this week's. Throws if a new staple fails.
-async function tickByName(name, price) {
-  name = name.trim();
-  let staple = state.staples.find((s) => s.name.trim().toLowerCase() === name.toLowerCase());
-  if (!staple) {
-    const sort_order = Math.max(-1, ...state.staples.map((s) => s.sort_order)) + 1;
-    staple = await withCeiling(db.addStaple(state.session.user.id, { name, sort_order }));
-    state.staples.push(staple);
-  }
-  const row = state.week.groceries.find((g) => g.stapleId === staple.id);
-  if (!row) {
-    state.week.groceries.push({
-      id: crypto.randomUUID(), stapleId: staple.id, name: staple.name,
-      price: price ?? staple.last_price ?? null,
-    });
-  } else if (price !== null) {
-    row.price = price;
-  }
-}
-
-// Every added item is a staple.
-export async function addGroceryItem(name, rawPrice) {
-  name = name.trim();
-  if (!name || state.stapleSaving) return null;
-  state.stapleSaving = true;
-  state.itemDraft = { name, price: rawPrice };
-  try {
-    await tickByName(name, parseMoney(rawPrice) ?? null);
-  } catch (err) {
-    if (lockOnUnknownWrite(err)) return null;
-    noticeSheet({
-      title: "Couldn't add it",
-      body: `${name} wasn't saved: ${err.message ?? 'no connection'}`,
-    });
-    return null;
-  } finally {
-    state.stapleSaving = false;
-  }
-  state.itemDraft = null;
-  scheduleSave();
-  return true;
-}
-
-// A row with no live staple (an old one-off, or removed on the other phone) is
-// invisible on Budget yet still counted, so it becomes a staple again.
-export async function promoteOneOffs() {
-  const live = new Set(state.staples.map((s) => s.id));
-  const orphans = state.week.groceries.filter((g) => !live.has(g.stapleId));
-  if (orphans.length === 0) return;
-  state.week.groceries = state.week.groceries.filter((g) => live.has(g.stapleId));
-  for (const g of orphans) await tickByName(g.name, g.price ?? null);
-  scheduleSave();
-}
-
-export function reviveDeadImages() {
-  let revived = false;
-  for (const m of state.meals) {
-    if (m.imageDead) { delete m.imageDead; revived = true; }
-  }
-  return revived;
 }
 
 let saveTimer = null;
