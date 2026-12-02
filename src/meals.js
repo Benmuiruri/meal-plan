@@ -23,6 +23,10 @@ export function togglePick(mealId) {
   scheduleSave();
 }
 
+export function setPickTab(tab) {
+  state.pickTab = tab;
+}
+
 export async function saveMenu() {
   const { mains, breakfasts } = state.week.picks;
   if (!(await confirmSheet({

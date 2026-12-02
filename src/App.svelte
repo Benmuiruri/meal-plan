@@ -4,6 +4,8 @@
   import { closeAddSheet, closeEditSheet } from './meals.js';
   import SignIn from './SignIn.svelte';
   import QuestionSheet from './QuestionSheet.svelte';
+  import ChooseMeals from './ChooseMeals.svelte';
+  import MealSheet from './MealSheet.svelte';
 
   const tabs = [
     { key: 'pick', label: 'Choose meals', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/></svg>' },
@@ -13,6 +15,8 @@
     { key: 'history', label: 'History', icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>' },
   ];
   const saveLabels = { saved: 'Saved', saving: 'Saving', error: 'Not saved' };
+
+  const mealInEditor = $derived(app.meals.find((m) => m.id === app.editId));
 
   // Escape is the keyboard way out: the question is on top, then the editor, then the add sheet
   function closeOnEscape(event) {
@@ -50,30 +54,40 @@
     </div>
   </div>
 {:else}
-  <!-- inert: nothing under an open question can be tapped, tabbed to or read out -->
+  <!-- inert: nothing under an open question or sheet can be tapped, tabbed to or read out.
+       A question is on top of everything, even the sheet that asked it. -->
   <div inert={!!app.confirm}>
-    <header class="header">
-      <span class="brand">THE WEEKLY <span class="accent">POT</span></span>
-      <span class="save-state" data-status={app.saveStatus}>
-        <span class="dot"></span><span class="label">{saveLabels[app.saveStatus]}</span>
-      </span>
-    </header>
-    {#if app.saveStatus === 'error'}
-      <div class="banner" role="status">
-        {#if app.saveErrorPermanent}
-          <span>Something's wrong with this week's data and it can't be saved. Reloading starts fresh — unsaved changes will be lost.</span>
-          <button type="button" onclick={() => location.reload()}>Reload</button>
-        {:else}
-          <span>Couldn't save — check your connection. Your changes are still here; retry sends them again.</span>
-          <button type="button" onclick={flushSave}>Retry</button>
-        {/if}
-      </div>
+    <div inert={!!mealInEditor || app.addOpen}>
+      <header class="header">
+        <span class="brand">THE WEEKLY <span class="accent">POT</span></span>
+        <span class="save-state" data-status={app.saveStatus}>
+          <span class="dot"></span><span class="label">{saveLabels[app.saveStatus]}</span>
+        </span>
+      </header>
+      {#if app.saveStatus === 'error'}
+        <div class="banner" role="status">
+          {#if app.saveErrorPermanent}
+            <span>Something's wrong with this week's data and it can't be saved. Reloading starts fresh — unsaved changes will be lost.</span>
+            <button type="button" onclick={() => location.reload()}>Reload</button>
+          {:else}
+            <span>Couldn't save — check your connection. Your changes are still here; retry sends them again.</span>
+            <button type="button" onclick={flushSave}>Retry</button>
+          {/if}
+        </div>
+      {/if}
+      {#if app.route === 'pick'}<ChooseMeals />{/if}
+      <nav class="tabbar">
+        {#each tabs as tab}
+          <a href="#/{tab.key}" class:is-active={app.route === tab.key}>{@html tab.icon}<span>{tab.label}</span></a>
+        {/each}
+      </nav>
+    </div>
+    <!-- the editor is here, above every screen, so changing tabs mid-save cannot hide it -->
+    {#if mealInEditor}
+      <MealSheet meal={mealInEditor} />
+    {:else if app.addOpen}
+      <MealSheet />
     {/if}
-    <nav class="tabbar">
-      {#each tabs as tab}
-        <a href="#/{tab.key}" class:is-active={app.route === tab.key}>{@html tab.icon}<span>{tab.label}</span></a>
-      {/each}
-    </nav>
   </div>
   {#if app.confirm}<QuestionSheet />{/if}
 {/if}
