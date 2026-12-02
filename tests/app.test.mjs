@@ -1,4 +1,4 @@
-// App-layer tests. src/domain.js plus sections 3–7 of index.html are imported
+// App-layer tests. src/domain.js, src/db.js and sections 3–7 of index.html are imported
 // with document stubbed. Run with: node --test tests/app.test.mjs
 
 import { test, beforeEach } from 'node:test';
@@ -36,12 +36,14 @@ assert.ok(utilsBanner > 0 && dataLayerBanner > utilsBanner && viewsBanner > data
 
 // what the page's script sees above its data layer: the real domain module's
 // names plus the DOM helpers still in index.html
-const domainUrl = new URL('../src/domain.js', import.meta.url).href;
-const domainNames = Object.keys(await import(domainUrl)).join(', ');
-const domainSrc = `import { ${domainNames} } from ${JSON.stringify(domainUrl)};\n`
-  + html.slice(utilsBanner, dataLayerBanner);
+async function importAll(file) {
+  const url = new URL(file, import.meta.url).href;
+  const names = Object.keys(await import(url)).join(', ');
+  return `import { ${names} } from ${JSON.stringify(url)};\n`;
+}
+const domainSrc = await importAll('../src/domain.js') + html.slice(utilsBanner, dataLayerBanner);
 
-const src = domainSrc + html.slice(dataLayerBanner, viewsBanner) + `
+const src = domainSrc + await importAll('../src/db.js') + html.slice(dataLayerBanner, viewsBanner) + `
 const renderLog = { n: 0 };            // observable repaints — some exits' only effect
 function render() { renderLog.n++; }
 function viewSaveErrorBanner() { const k = state.saveErrorPermanent ? 'permanent' : 'transient'; return '<banner data-kind="' + k + '">' + k + '</banner>'; }
