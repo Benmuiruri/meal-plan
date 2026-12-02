@@ -100,6 +100,11 @@ export function scheduleSave() {
   saveTimer = setTimeout(flushSave, 800);
 }
 
+// Sends the waiting save now, if there is one.
+export function flushQueuedSave() {
+  if (saveTimer) flushSave();
+}
+
 export async function flushSave() {
   clearTimeout(saveTimer);
   saveTimer = null;
