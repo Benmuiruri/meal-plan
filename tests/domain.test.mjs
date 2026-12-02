@@ -1,25 +1,12 @@
-// Domain-layer tests: sections 2–4 of index.html sliced out and imported as
-// a data: URL module. Run with: node --test tests/domain.test.mjs
+// Domain-layer tests. Run with: node --test tests/domain.test.mjs
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-
-const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const start = html.indexOf('const DAY_KEYS');
-const dataLayerBanner = html.lastIndexOf('/* =', html.indexOf('5. DATA LAYER'));
-assert.ok(start > 0 && dataLayerBanner > start, 'section markers found in index.html');
-
-const src = html.slice(start, dataLayerBanner) + `
-export { DAY_KEYS, PICK_TARGET, SEED_MAINS, SEED_BREAKFASTS, parseMoney,
-         currentMonday, mondayOf, addDays, nextDraftStart, currentRoute, picksComplete,
-         menuReady, reconcileDays, swapSlots, lunchFor, computeTotals, budgetTone };`;
-
-const {
+import {
   DAY_KEYS, PICK_TARGET, SEED_MAINS, SEED_BREAKFASTS, parseMoney,
   currentMonday, mondayOf, addDays, nextDraftStart, currentRoute, picksComplete,
   menuReady, reconcileDays, swapSlots, lunchFor, computeTotals, budgetTone,
-} = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(src));
+} from '../src/domain.js';
 
 const week = (over = {}) => ({
   budget: null, picks: { mains: [], breakfasts: [] }, days: {},

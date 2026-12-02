@@ -1,4 +1,4 @@
-// App-layer tests. Sections 2–7 of index.html are sliced out and imported
+// App-layer tests. src/domain.js plus sections 3–7 of index.html are imported
 // with document stubbed. Run with: node --test tests/app.test.mjs
 
 import { test, beforeEach } from 'node:test';
@@ -27,11 +27,21 @@ globalThis.document = {
 };
 
 const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const start = html.indexOf('const DAY_KEYS');
-const viewsBanner = html.lastIndexOf('/* =', html.indexOf('8. VIEWS'));
-assert.ok(start > 0 && viewsBanner > start, 'section markers found in index.html');
+const banner = (title) => html.lastIndexOf('/* =', html.indexOf(title));
+const utilsBanner = banner('3. UTILITIES');
+const dataLayerBanner = banner('5. DATA LAYER');
+const viewsBanner = banner('8. VIEWS');
+assert.ok(utilsBanner > 0 && dataLayerBanner > utilsBanner && viewsBanner > dataLayerBanner,
+  'section markers found in index.html');
 
-const src = html.slice(start, viewsBanner) + `
+// what the page's script sees above its data layer: the real domain module's
+// names plus the DOM helpers still in index.html
+const domainUrl = new URL('../src/domain.js', import.meta.url).href;
+const domainNames = Object.keys(await import(domainUrl)).join(', ');
+const domainSrc = `import { ${domainNames} } from ${JSON.stringify(domainUrl)};\n`
+  + html.slice(utilsBanner, dataLayerBanner);
+
+const src = domainSrc + html.slice(dataLayerBanner, viewsBanner) + `
 const renderLog = { n: 0 };            // observable repaints — some exits' only effect
 function render() { renderLog.n++; }
 function viewSaveErrorBanner() { const k = state.saveErrorPermanent ? 'permanent' : 'transient'; return '<banner data-kind="' + k + '">' + k + '</banner>'; }
@@ -512,11 +522,8 @@ test('non-skew errors propagate immediately without a retry', async () => {
 
 // ── editable lunch: template + glue ────────────────────────────────────
 test('the menu board renders every lunch as an input: override escaped into value, default in placeholder', async () => {
-  const domStart = html.indexOf('const DAY_KEYS');
-  const domEnd = html.lastIndexOf('/* =', html.indexOf('5. DATA LAYER'));
   const wkStart = html.indexOf('function viewWeek');
   const wkEnd = html.indexOf('/* ---------- Budget');
-  assert.ok(domStart > 0 && domEnd > domStart, 'domain slice markers found in index.html');
   assert.ok(wkStart > 0 && wkEnd > wkStart, 'viewWeek markers found in index.html');
   const ids = (n, p) => Array.from({ length: n }, (_, i) => p + i);
   const days = {};
@@ -525,7 +532,7 @@ test('the menu board renders every lunch as an input: override escaped into valu
   });
   days.tue.lunch = '<b>Left"over</b>';       // hostile text must land escaped in the attribute
   const mod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
-    ${html.slice(domStart, domEnd)}
+    ${domainSrc}
     const state = { lifted: null, week: {
       picks: { mains: ${JSON.stringify(ids(7, 'm'))}, breakfasts: ${JSON.stringify(ids(7, 'b'))} },
       days: ${JSON.stringify(days)},
@@ -541,14 +548,11 @@ test('the menu board renders every lunch as an input: override escaped into valu
 });
 
 test('the locked menu lists what is already picked, in pick order, names escaped', async () => {
-  const domStart = html.indexOf('const DAY_KEYS');
-  const domEnd = html.lastIndexOf('/* =', html.indexOf('5. DATA LAYER'));
   const wkStart = html.indexOf('function viewWeek');
   const wkEnd = html.indexOf('/* ---------- Budget');
-  assert.ok(domStart > 0 && domEnd > domStart, 'domain slice markers found in index.html');
   assert.ok(wkStart > 0 && wkEnd > wkStart, 'viewWeek markers found in index.html');
   const mod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
-    ${html.slice(domStart, domEnd)}
+    ${domainSrc}
     const state = { lifted: null, week: {
       picks: { mains: ['m2', 'm1'], breakfasts: [] }, days: {},
     } };
@@ -566,14 +570,11 @@ test('the locked menu lists what is already picked, in pick order, names escaped
 });
 
 test('the locked menu offers Save menu once something is picked; a confirmed menu opens the board', async () => {
-  const domStart = html.indexOf('const DAY_KEYS');
-  const domEnd = html.lastIndexOf('/* =', html.indexOf('5. DATA LAYER'));
   const wkStart = html.indexOf('function viewWeek');
   const wkEnd = html.indexOf('/* ---------- Budget');
-  assert.ok(domStart > 0 && domEnd > domStart, 'domain slice markers found in index.html');
   assert.ok(wkStart > 0 && wkEnd > wkStart, 'viewWeek markers found in index.html');
   const mod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
-    ${html.slice(domStart, domEnd)}
+    ${domainSrc}
     const state = { lifted: null, week: { picks: { mains: ['m1'], breakfasts: [] }, days: {} } };
     const mealName = (id) => id ? 'MEAL-' + id : '—';
     ${html.slice(wkStart, wkEnd)}
@@ -1199,11 +1200,8 @@ test('the save-week action gates the UI for the duration and maps every outcome'
 const viewsStart = html.indexOf('function viewTotals');
 const viewsEnd = html.indexOf('/* ---------- root');
 assert.ok(viewsStart > 0 && viewsEnd > viewsStart, 'summary/history view markers found in index.html');
-const domStart = html.indexOf('const DAY_KEYS');
-const domEnd = html.lastIndexOf('/* =', html.indexOf('5. DATA LAYER'));
-assert.ok(domStart > 0 && domEnd > domStart, 'domain slice markers found in index.html');
 const viewsMod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
-  ${html.slice(domStart, domEnd)}
+  ${domainSrc}
   const state = { week: null, history: null, historyError: '', historyDetail: null };
   const mealName = (id) => id ? 'MEAL-' + id : '—';
   ${html.slice(viewsStart, viewsEnd)}
@@ -1936,7 +1934,7 @@ const renderViewsStart = html.indexOf('const ICONS = {');
 const renderViewsEnd = html.indexOf('/* ---------- surgical');
 assert.ok(renderViewsStart > 0 && renderViewsEnd > renderViewsStart, 'views section markers found in index.html');
 const renderMod = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(`
-  ${html.slice(domStart, domEnd)}
+  ${domainSrc}
   const state = { phase: 'ready', route: 'pick', pickTab: 'mains', saveStatus: 'saved',
     saveErrorPermanent: false, errorMsg: '', loadingMsg: '', signinEmail: '',
     addOpen: false, addName: '', editId: null, editName: '', lifted: null, staples: [],
