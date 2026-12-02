@@ -159,7 +159,8 @@ export function reconcileDays(picks, days) {
 }
 
 export function swapSlots(days, slot, dayA, dayB) {
-  const out = structuredClone(days);
+  // copied by hand: structuredClone refuses Svelte state
+  const out = Object.fromEntries(Object.entries(days).map(([day, slots]) => [day, { ...slots }]));
   [out[dayA][slot], out[dayB][slot]] = [out[dayB][slot], out[dayA][slot]];
   return out;
 }

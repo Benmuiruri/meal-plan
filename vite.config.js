@@ -6,6 +6,10 @@ export default defineConfig({
   base: '/meal-plan/',
   plugins: [svelte()],
   build: { rollupOptions: { input: 'app.html' } },
-  // tests/app.test.mjs belongs to the old page and runs with `npm run test:old`
-  test: { include: ['src/**/*.test.js'] },
+  test: {
+    // tests/app.test.mjs belongs to the old page and runs with `npm run test:old`
+    include: ['src/**/*.test.js'],
+    // jsdom makes Svelte compile for the browser; in node, $state is a plain object
+    environment: 'jsdom',
+  },
 });
