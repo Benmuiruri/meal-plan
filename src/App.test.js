@@ -3,6 +3,7 @@
 
 import { test, beforeEach, afterEach, vi } from 'vitest';
 import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
 import { render, screen, fireEvent } from '@testing-library/svelte';
 import { tick } from 'svelte';
 import { db } from './db.js';
@@ -260,4 +261,11 @@ test('Escape answers an open question first, then closes the meal editor, but no
   state.addOpen = true;
   await fireEvent.keyDown(document, { key: 'Escape' });
   assert.equal(state.addOpen, false);
+});
+
+test('no screen uses the browser\'s own pop-up dialogs: every question goes through the question sheet', () => {
+  for (const file of readdirSync('src').filter((name) => !name.includes('.test.'))) {
+    const code = readFileSync(`src/${file}`, 'utf8');
+    assert.doesNotMatch(code, /(^|[^\w])(confirm|alert|prompt)\(/, file);
+  }
 });

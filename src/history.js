@@ -15,6 +15,8 @@ export async function deleteWeek(weekId) {
   try {
     await withCeiling(db.deleteWeek(week.id));
     state.history = state.history.filter((w) => w.id !== week.id);
+    // closed here too: the address changes a moment later, and the gap would show "No saved week"
+    state.historyDetail = null;
     location.hash = '#/history'; // back from the open week to the list
   } catch (err) {
     if (lockOnUnknownWrite(err)) return; // deleteWeek is idempotent — the resync's re-read is safe

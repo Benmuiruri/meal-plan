@@ -42,7 +42,9 @@ test('deleteWeek asks first and names the week; a no deletes nothing', async () 
 });
 
 test('a deleted week leaves the list and the screen goes back to the list', async () => {
+  state.historyDetail = '2026-07-27';
   await deleteWeekAndAgree('w0');
+  assert.equal(state.historyDetail, null, 'closed with the delete, not a moment later when the address changes');
   assert.deepEqual(db.deleteWeek.mock.calls, [['w0']]);
   assert.deepEqual(state.history.map((w) => w.id), ['w-1']);
   assert.equal(location.hash, '#/history');
