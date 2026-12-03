@@ -6,6 +6,8 @@ import {
 } from './store.svelte.js';
 
 const mealById = (id) => state.meals.find((m) => m.id === id);
+// a dash stands for an open slot, or a meal that is gone
+export const mealName = (id) => mealById(id)?.name ?? '—';
 
 export function togglePick(mealId) {
   const list = state.week.picks[state.pickTab];

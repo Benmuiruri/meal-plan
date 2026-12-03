@@ -1,12 +1,11 @@
 <script>
   import { DAY_KEYS, DAY_NAMES, PICK_TARGET, lunchFor, menuReady } from './domain.js';
   import { state as app } from './store.svelte.js';
-  import { saveMenu } from './meals.js';
+  import { mealName, saveMenu } from './meals.js';
   import { setLunch, tapToSwap } from './menu.js';
 
   const picks = $derived(app.week.picks);
   const pickedLists = $derived([['Mains', picks.mains], ['Breakfasts', picks.breakfasts]]);
-  const mealName = (id) => app.meals.find((m) => m.id === id)?.name ?? '—';
 
   function usualLunch(day) {
     const lunch = lunchFor(app.week.days, day);
