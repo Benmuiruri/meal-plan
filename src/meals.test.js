@@ -204,6 +204,18 @@ test('archiveMeal asks first, then archives the meal and closes the editor', asy
   assert.equal(state.editId, null);
 });
 
+test('a refused archive keeps the editor open, says why, and leaves the meal alone', async () => {
+  db.client = fakeMealsClient({ failWith: REJECTED });
+  openEditSheet('m1');
+  const done = archiveMeal();
+  settleConfirm(true);
+  await done;
+  assert.equal(state.editId, 'm1');
+  assert.equal(state.errorMsg, "Couldn't archive: duplicate name");
+  assert.equal(state.meals[0].archived, false);
+  assert.equal(state.mealSaving, false, 'the editor can be used again');
+});
+
 test('restoreMeal brings an archived meal back; a failure says so and leaves it archived', async () => {
   state.errorMsg = 'stale';
   await restoreMeal('m2');

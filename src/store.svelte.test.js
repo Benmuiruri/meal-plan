@@ -53,6 +53,8 @@ test('saveWeek refuses to restore from an incomplete week object', async () => {
   delete state.week.user_id;
   await assert.rejects(db.saveWeek(state.week), /incomplete/);
   assert.equal(db.client.ops('upsert').length, 0);
+  await flushSave();
+  assert.equal(state.saveErrorPermanent, true, 'retrying can never fix it, so the banner must offer Reload');
 });
 
 test('saveWeek does not upsert when the update matched a row', async () => {

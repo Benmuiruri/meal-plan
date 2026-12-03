@@ -61,11 +61,11 @@ test('the loading screen says Loading, or what the app is busy with', async () =
 
 test('the error screen names the problem, and Try again loads the data again', async () => {
   state.phase = 'error';
-  state.errorTitle = "Can't load";
+  state.errorTitle = "Can't confirm";
   state.errorMsg = 'Could not reach Supabase';
   state.session = session;
   render(App);
-  assert.ok(screen.getByRole('heading', { name: "Can't load" }));
+  assert.ok(screen.getByRole('heading', { name: "Can't confirm" }));
   assert.ok(screen.getByText('Could not reach Supabase'));
   await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await vi.waitFor(() => assert.equal(state.phase, 'ready'));
