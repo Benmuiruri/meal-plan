@@ -51,5 +51,8 @@ npm test
 npm run build
 ```
 
+The website updates by itself. Every push to `main` is tested, built and published by the steps
+in `.github/workflows/deploy.yml`.
+
 The thinking behind the design is written down in
 [weekly-pot-execution-plan.md](weekly-pot-execution-plan.md).
