@@ -30,23 +30,25 @@ to get in.
 
 ## For developers
 
-The app is one web page, `index.html`, with the meal-planning rules in `src/domain.js`.
-The data is kept in Supabase, an online database, and `schema.sql` sets up its tables.
+The app is built with Svelte, a tool for making web pages out of small parts called
+components. Each screen is one component in `src`, such as `src/Budget.svelte`. The
+meal-planning rules are in `src/domain.js`. The data is kept in Supabase, an online
+database, and `schema.sql` sets up its tables.
 
 To run it on your own computer:
 
 ```bash
-python3 -m http.server 8765
+npm install
+npm run dev
 ```
 
-Then open <http://localhost:8765> in your browser.
+Then open the address it prints, which ends in `/meal-plan/`.
 
-To run the tests:
+To run the tests, and to build the files that go on the website:
 
 ```bash
-npm install
 npm test
-npm run test:old
+npm run build
 ```
 
 The thinking behind the design is written down in

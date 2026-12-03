@@ -1,5 +1,5 @@
 // Hand-encoded PNG icons for The Weekly Pot — plate on the board blue.
-// Zero-dep: node zlib deflate + hand-rolled CRC32. Regenerate: node tools/make-icons.mjs icons
+// Zero-dep: node zlib deflate + hand-rolled CRC32. Regenerate: node tools/make-icons.mjs public/icons
 import { deflateSync } from 'node:zlib';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,7 +48,7 @@ function png(size, pixelFn) {
   ]);
 }
 
-// Design tokens from index.html
+// Design tokens from src/app.css
 const BLUE = [0x1b, 0x5b, 0x9e], CHALK = [0xfb, 0xf6, 0xea], MUSTARD = [0xf2, 0xb2, 0x1b],
       TOMATO = [0xe2, 0x3e, 0x2c], LEAF = [0x2e, 0x7d, 0x46];
 

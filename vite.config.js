@@ -7,9 +7,7 @@ export default defineConfig({
   base: '/meal-plan/',
   // svelteTesting makes tests load Svelte's browser build and unmounts components after each test
   plugins: [svelte(), svelteTesting()],
-  build: { rollupOptions: { input: 'app.html' } },
   test: {
-    // tests/app.test.mjs belongs to the old page and runs with `npm run test:old`
     include: ['src/**/*.test.js'],
     // jsdom makes Svelte compile for the browser; in node, $state is a plain object
     environment: 'jsdom',

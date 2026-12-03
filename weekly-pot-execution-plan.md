@@ -1,5 +1,7 @@
 # The Weekly Pot — Execution Plan
 
+> This document describes the first version of the app: one file, served straight from the repository. In December 2026 the app was rebuilt with Svelte and Vite, and the site is now published from a build. The README has the current details.
+
 *Revision 2 — Supabase required from the start*
 
 ---
