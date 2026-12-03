@@ -23,12 +23,12 @@
     <button type="button" class="btn-archive delete-week-btn" onclick={() => deleteWeek(openWeek.id)}>Delete this week's record</button>
     <!-- a fresh bar for each week, or Remaining would count from one week's number to the next -->
     {#key openWeek.id}<Totals week={openWeek} />{/key}
-  {:else if app.historyDetail}
-    <p class="empty-note">{app.history ? 'No saved week for that date.' : 'Loading…'}</p>
-    <p><a class="hist-back" href="#/history">← All weeks</a></p>
   {:else if app.historyError}
     <p class="empty-note">{app.historyError}</p>
     <button type="button" class="btn-primary" onclick={retryHistory}>Try again</button>
+  {:else if app.historyDetail}
+    <p class="empty-note">{app.history ? 'No saved week for that date.' : 'Loading…'}</p>
+    <p><a class="hist-back" href="#/history">← All weeks</a></p>
   {:else if !app.history}
     <p class="empty-note">Loading…</p>
   {:else if app.history.length === 0}

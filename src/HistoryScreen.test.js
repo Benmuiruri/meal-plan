@@ -72,6 +72,18 @@ test('a failed load says why, and Try again loads the weeks', async () => {
   assert.equal(screen.queryByRole('button', { name: 'Try again' }), null);
 });
 
+test('a failed load while a saved week\'s address is open says why, and Try again opens that week', async () => {
+  state.history = null;
+  state.historyDetail = '2026-07-27';
+  state.historyError = "Couldn't load past weeks — check your connection.";
+  vi.spyOn(db, 'listSavedWeeks').mockResolvedValue([savedWeek()]);
+  render(App);
+  assert.ok(screen.getByText("Couldn't load past weeks — check your connection."));
+  assert.equal(screen.queryByText('Loading…'), null, 'Loading with no way out is the bug');
+  await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  assert.ok(await screen.findByText('Week of 2026-07-27'));
+});
+
 test('an open week is a record: its meals, its numbered groceries, its own totals, and nothing to edit or save', () => {
   state.historyDetail = '2026-07-27';
   render(App);
