@@ -1,5 +1,7 @@
 # The Weekly Pot — Execution Plan
 
+> This document describes the first version of the app: one file, served straight from the repository. In December 2026 the app was rebuilt with Svelte and Vite, and the site is now published from a build. The README has the current details.
+
 *Revision 2 — Supabase required from the start*
 
 ---
@@ -63,7 +65,7 @@ Worth being blunt about this before you commit, because it is the one decision i
 
 - **Sign-in exists now.** A magic link per device, once. The session persists for weeks, so in practice you'll rarely see it — but it's a screen that didn't exist before.
 - **No network, no app.** This matters more than it sounds: the moment you most need the grocery list is standing in a market, which is exactly where connectivity is worst.
-- **Setup before first use.** Roughly 15 minutes: create the project, run one SQL script, paste two values into the file.
+- **Setup before first use.** Roughly 15 minutes: create the project, run one SQL script, paste two values into `src/config.js`.
 - **A project that can go idle.** Supabase pauses free projects after a week of no requests. Weekly use keeps it awake; a month away means unpausing from the dashboard first.
 
 **Decision (2026-08-05): accepted without mitigation.** Revision 2 shipped an offline fallback here — a cached copy rendered read-only, plus a queued check-off replay. In practice the app is only ever used online, so the fallback and its complexity (dirty flags, replay queues, cache repair) were removed. What remains is honest failure handling: a save that fails shows **Not saved** with a Retry that resends the same data, and edits stay in memory until they get through.
@@ -188,7 +190,7 @@ The sequence matters — auth emails (password resets) need to know your live UR
 
 1. **Create the Supabase project** at supabase.com. Free tier, no card. Note the region closest to you.
 2. **Run `schema.sql`** in the SQL Editor. One paste, one run.
-3. **Copy two values** from Project Settings → API: the project URL and the `anon` public key. Paste them into the `CONFIG` block at the top of `index.html`. Both are safe to have in a public file — row-level security is what protects your data, not key secrecy.
+3. **Copy two values** from Project Settings → API: the project URL and the `anon` public key. Paste them into the `CONFIG` block in `src/config.js`. Both are safe to have in a public file — row-level security is what protects your data, not key secrecy.
 4. **Deploy to GitHub Pages.** Repo → Settings → Pages → "Deploy from a branch" → `main`, `/ (root)`. Every push redeploys automatically — including edits made on github.com from your phone. The site lands at `https://benmuiruri.github.io/meal-plan/`. (The app uses hash routing, so Pages' lack of server-side redirects costs nothing.)
 5. **Point auth at the live URL.** Supabase → Authentication → URL Configuration: set Site URL to the Pages address. Sign-in itself doesn't need it, but password-reset links land on localhost without it. While there, consider turning **off** "Allow new users to sign up" — the household account already exists and nothing else should self-register.
 6. **Sign in and seed.** First sign-in writes your library and staples.

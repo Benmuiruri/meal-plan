@@ -1,25 +1,13 @@
-// Domain-layer tests: sections 2–4 of index.html sliced out and imported as
-// a data: URL module. Run with: node --test tests/domain.test.mjs
+// Domain-layer tests. Run with: npm test
 
-import { test } from 'node:test';
+import { test } from 'vitest';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-
-const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-const start = html.indexOf('const DAY_KEYS');
-const dataLayerBanner = html.lastIndexOf('/* =', html.indexOf('5. DATA LAYER'));
-assert.ok(start > 0 && dataLayerBanner > start, 'section markers found in index.html');
-
-const src = html.slice(start, dataLayerBanner) + `
-export { DAY_KEYS, PICK_TARGET, SEED_MAINS, SEED_BREAKFASTS, parseMoney,
-         currentMonday, mondayOf, addDays, nextDraftStart, currentRoute, picksComplete,
-         menuReady, reconcileDays, swapSlots, lunchFor, computeTotals, budgetTone };`;
-
-const {
+import {
   DAY_KEYS, PICK_TARGET, SEED_MAINS, SEED_BREAKFASTS, parseMoney,
   currentMonday, mondayOf, addDays, nextDraftStart, currentRoute, picksComplete,
   menuReady, reconcileDays, swapSlots, lunchFor, computeTotals, budgetTone,
-} = await import('data:text/javascript;charset=utf-8,' + encodeURIComponent(src));
+  withCeiling, MEAL_REQUEST_CEILING_MS,
+} from './domain.js';
 
 const week = (over = {}) => ({
   budget: null, picks: { mains: [], breakfasts: [] }, days: {},
@@ -206,4 +194,42 @@ test('seed meals are well-formed: unique names, bucket-shaped image names', () =
   // a live invariant, not a change detector: every breakfast ships with its
   // photo — a seed row silently losing one is a regression
   assert.ok(SEED_BREAKFASTS.every((m) => m.img), 'every breakfast ships with a photo');
+});
+
+// ── the request ceiling ────────────────────────────────────────────────
+
+test('withCeiling rejects a request that never lands', async () => {
+  const never = new Promise(() => {});
+  await assert.rejects(withCeiling(never, 20), /took too long to answer/);
+});
+
+test('withCeiling passes a landed result straight through', async () => {
+  assert.equal(await withCeiling(Promise.resolve('landed'), 20), 'landed');
+  await assert.rejects(withCeiling(Promise.reject(new Error('refused')), 20), /refused/);
+});
+
+test('a request that lands cancels its ceiling timer instead of leaking it', async () => {
+  const cleared = [];
+  const realClear = globalThis.clearTimeout;
+  globalThis.clearTimeout = (t) => { cleared.push(t); return realClear(t); };
+  try {
+    await withCeiling(Promise.resolve('landed'), 60_000);
+  } finally {
+    globalThis.clearTimeout = realClear;
+  }
+  assert.equal(cleared.length, 1, 'the pending ceiling is cleared, not abandoned to fire in a minute');
+});
+
+// a timed-out write is abandoned, not cancelled — the flag is what stops the
+// caller from freeing the sheet for a second, racing write
+
+test('a ceiling breach is flagged as an unknown outcome, an ordinary failure is not', async () => {
+  const breach = await withCeiling(new Promise(() => {}), 20).catch((e) => e);
+  assert.equal(breach.timedOut, true);
+  const refusal = await withCeiling(Promise.reject(new Error('refused')), 20).catch((e) => e);
+  assert.notEqual(refusal.timedOut, true);
+});
+
+test('the shipped ceiling is bounded and generous enough for a photo upload', () => {
+  assert.ok(MEAL_REQUEST_CEILING_MS >= 5000 && MEAL_REQUEST_CEILING_MS <= 30000, 'a usable, finite ceiling');
 });
