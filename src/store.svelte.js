@@ -24,7 +24,6 @@ class AppState {
   saveStatus = $state('saved');       // saved | saving | error
   saveErrorPermanent = $state(false); // error subtype: permanent failures get Reload, not Retry
   confirm = $state(null);             // the open question: { title, body, confirmLabel, resolve }
-  itemDraft = $state(null);           // { name, price } typed into Add an item — survives a failed save
   stapleSaving = $state(false);       // one staple write at a time — an add and a remove never race
   mealSaving = $state(false);         // one meal write at a time, from either sheet or a Restore button
 }

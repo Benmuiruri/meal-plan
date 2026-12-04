@@ -554,7 +554,6 @@ test('addGroceryItem saves a new name as the last staple and ticks it at the typ
   assert.equal(state.week.groceries.length, 1);
   assert.deepEqual({ ...state.week.groceries[0], id: undefined },
     { id: undefined, stapleId: 's9', name: 'Milk', price: 150 });
-  assert.equal(state.itemDraft, null, 'a saved item empties the add box');
   assert.equal(state.saveStatus, 'saving');
   db.client = fakeWeeksClient();
   await flushSave();
@@ -600,7 +599,7 @@ test('addGroceryItem on an already-ticked staple: a typed price replaces, an emp
   await flushSave();
 });
 
-test('a rejected addGroceryItem adds nothing, says why, and keeps what was typed', async () => {
+test('a rejected addGroceryItem adds nothing and says why', async () => {
   state.session = { user: { id: 'u1' } };
   state.staples = [];
   state.week.groceries = [];
@@ -609,7 +608,6 @@ test('a rejected addGroceryItem adds nothing, says why, and keeps what was typed
   assert.equal(state.staples.length, 0);
   assert.equal(state.week.groceries.length, 0);
   assert.match(state.confirm?.body ?? '', /RLS says no/, 'the failure is surfaced, not swallowed');
-  assert.deepEqual(state.itemDraft, { name: 'Milk', price: '150' }, 'retyping is not the price of a bad connection');
   settleConfirm(true);
   assert.equal(state.saveStatus, 'saved');
 });

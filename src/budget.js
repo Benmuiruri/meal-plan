@@ -87,7 +87,6 @@ export async function addGroceryItem(name, rawPrice) {
   name = name.trim();
   if (!name || state.stapleSaving) return null;
   state.stapleSaving = true;
-  state.itemDraft = { name, price: rawPrice };
   try {
     await tickByName(name, parseMoney(rawPrice) ?? null);
   } catch (err) {
@@ -100,7 +99,6 @@ export async function addGroceryItem(name, rawPrice) {
   } finally {
     state.stapleSaving = false;
   }
-  state.itemDraft = null;
   scheduleSave();
   return true;
 }
