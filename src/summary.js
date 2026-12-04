@@ -1,6 +1,28 @@
 import { currentMonday } from './domain.js';
 import { state, confirmSheet, noticeSheet, performSaveWeek, saveWeekBusy } from './store.svelte.js';
 
+function outcomeMessage(outcome, error) {
+  return {
+    'save-unknown': {
+      title: "Can't confirm",
+      body: "Couldn't confirm whether the week was saved. Tap Try again — the resync sorts it out either way.",
+    },
+    'load-failed': {
+      title: "Can't load",
+      body: 'The week was saved, but starting the next one failed. Tap Try again.',
+    },
+    // fact only, no advice — remediation lives with the chip and banner
+    dirty: {
+      title: 'Not saved',
+      body: "The week wasn't saved — your latest changes haven't reached Supabase yet.",
+    },
+    'save-failed': {
+      title: 'Save failed',
+      body: `Couldn't save the week: ${error?.message ?? 'refused'}. Nothing was changed — try again.`,
+    },
+  }[outcome];
+}
+
 export async function saveWeek() {
   if (saveWeekBusy()) return; // no question over a running save
   if (!(await confirmSheet({
@@ -17,13 +39,12 @@ export async function saveWeek() {
   // never clear the running save's loading screen
   if (outcome === 'busy') return;
   state.loadingMsg = '';
+  const message = outcomeMessage(outcome, error);
   if (outcome === 'save-unknown' || outcome === 'load-failed') {
     // editing must stop — Try again resyncs onto the truth either way
     state.phase = 'error';
-    state.errorTitle = outcome === 'save-unknown' ? "Can't confirm" : "Can't load";
-    state.errorMsg = outcome === 'save-unknown'
-      ? "Couldn't confirm whether the week was saved. Tap Try again — the resync sorts it out either way."
-      : 'The week was saved, but starting the next one failed. Tap Try again.';
+    state.errorTitle = message.title;
+    state.errorMsg = message.body;
     return;
   }
   state.phase = 'ready';
@@ -33,16 +54,7 @@ export async function saveWeek() {
     state.route = 'pick';
     state.historyDetail = null;
     history.replaceState(null, '', '#/pick');
-  } else if (outcome === 'dirty') {
-    // fact only, no advice — remediation lives with the chip and banner
-    noticeSheet({
-      title: 'Not saved',
-      body: "The week wasn't saved — your latest changes haven't reached Supabase yet.",
-    });
-  } else if (outcome === 'save-failed') {
-    noticeSheet({
-      title: 'Save failed',
-      body: `Couldn't save the week: ${error?.message ?? 'refused'}. Nothing was changed — try again.`,
-    });
+  } else if (message) {
+    noticeSheet(message);
   }
 }

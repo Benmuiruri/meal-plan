@@ -91,50 +91,54 @@ function reclaimPhoto(photoUrl, err) {
   }
 }
 
+// a write that timed out locks the app; `failed` hears every other failure
+async function mealWrite(write, failed) {
+  state.mealSaving = true;
+  try {
+    await write();
+  } catch (err) {
+    if (!lockOnUnknownWrite(err)) failed(err);
+  } finally {
+    state.mealSaving = false;
+  }
+}
+
 export async function addMeal(typedName, file) {
   const name = typedName.trim();
   if (!name || state.mealSaving) return;
-  state.mealSaving = true;
   let image_url = null;
-  try {
+  await mealWrite(async () => {
     const kind = KIND_FOR_TAB[state.pickTab];
     const tint = TINTS[state.meals.length % TINTS.length];
     if (file) image_url = await withCeiling(uploadPhoto(file));
     const meal = await withCeiling(db.addMeal(state.session.user.id, { name, kind, image_url, tint }));
     state.meals.push(meal);
     clearAddSheet();
-  } catch (err) {
+  }, (err) => {
     reclaimPhoto(image_url, err);
-    if (lockOnUnknownWrite(err)) return;
     state.addName = name; // the file box can't be refilled, but the name can
     state.errorMsg = `Couldn't save: ${err.message ?? 'no connection'}`;
-  } finally {
-    state.mealSaving = false;
-  }
+  });
 }
 
 export async function editMeal(typedName, file) {
   const meal = mealById(state.editId);
   const name = typedName.trim();
   if (!meal || !name || state.mealSaving) return;
-  state.mealSaving = true;
   let uploaded = null;
-  try {
+  await mealWrite(async () => {
     if (file) uploaded = await withCeiling(uploadPhoto(file));
     const fields = uploaded ? { name, image_url: uploaded } : { name };
     const row = await withCeiling(db.updateMeal(meal.id, fields));
     if (uploaded) delete meal.photoBroken; // a fresh address deserves a fresh chance
     Object.assign(meal, row); // in place — picks and cards point at this object
     clearEditSheet();
-  } catch (err) {
+  }, (err) => {
     // only the fresh upload: the replaced photo is never touched — seed meals share storage objects
     reclaimPhoto(uploaded, err);
-    if (lockOnUnknownWrite(err)) return;
     state.editName = name;
     state.errorMsg = `Couldn't save: ${err.message ?? 'no connection'}`;
-  } finally {
-    state.mealSaving = false;
-  }
+  });
 }
 
 export async function archiveMeal() {
@@ -149,17 +153,13 @@ export async function archiveMeal() {
     body: 'It leaves the picking grid but keeps its place in past weeks.',
     confirmLabel: 'Archive',
   }))) return;
-  state.mealSaving = true;
-  try {
+  await mealWrite(async () => {
     const row = await withCeiling(db.updateMeal(meal.id, { archived: true }));
     Object.assign(meal, row);
     clearEditSheet();
-  } catch (err) {
-    if (lockOnUnknownWrite(err)) return;
+  }, (err) => {
     state.errorMsg = `Couldn't archive: ${err.message ?? 'no connection'}`;
-  } finally {
-    state.mealSaving = false;
-  }
+  });
 }
 
 // Shares the edit sheet's one-at-a-time rule: an ungated restore would race
@@ -167,20 +167,16 @@ export async function archiveMeal() {
 export async function restoreMeal(mealId) {
   const meal = mealById(mealId);
   if (!meal || state.mealSaving) return;
-  state.mealSaving = true;
-  try {
+  await mealWrite(async () => {
     const row = await withCeiling(db.updateMeal(meal.id, { archived: false }));
     Object.assign(meal, row);
     state.errorMsg = ''; // a stale save failure must not outlive the restore that followed it
-  } catch (err) {
-    if (lockOnUnknownWrite(err)) return;
+  }, (err) => {
     noticeSheet({
       title: 'Restore failed',
       body: `Couldn't restore: ${err.message ?? 'no connection'}`,
     });
-  } finally {
-    state.mealSaving = false;
-  }
+  });
 }
 
 export function hideBrokenPhoto(mealId) {

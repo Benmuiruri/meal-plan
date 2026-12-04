@@ -165,13 +165,15 @@ export function swapSlots(days, slot, dayA, dayB) {
   return out;
 }
 
+// Monday has no day before
+export const dayBefore = (dayKey) => DAY_KEYS[DAY_KEYS.indexOf(dayKey) - 1];
+
 // Lunch defaults to the previous day's dinner (Monday has none) and is only
 // stored when the user types their own — { custom } beats { mealId }.
 export function lunchFor(days, dayKey) {
   const custom = days?.[dayKey]?.lunch;
   if (custom) return { custom };
-  const i = DAY_KEYS.indexOf(dayKey);
-  const id = i <= 0 ? null : days[DAY_KEYS[i - 1]]?.dinner ?? null;
+  const id = days?.[dayBefore(dayKey)]?.dinner;
   return id ? { mealId: id } : null;
 }
 
