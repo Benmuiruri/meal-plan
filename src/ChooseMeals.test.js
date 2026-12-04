@@ -7,6 +7,7 @@ import { tick } from 'svelte';
 import { db } from './db.js';
 import { state, flushSave, settleConfirm, confirmSheet } from './store.svelte.js';
 import App from './App.svelte';
+import { press, hold } from './test-gestures.js';
 
 // the real resize needs a canvas
 vi.mock('./image.js', () => ({ resizeImage: async (file) => file }));
@@ -59,18 +60,6 @@ const nameBox = () => screen.getByPlaceholderText('Name');
 function walledOff(el) {
   for (let at = el; at; at = at.parentElement) if (at.inert) return true;
   return false;
-}
-
-async function press(el) {
-  await fireEvent.pointerDown(el, { button: 0, isPrimary: true, clientX: 50, clientY: 50 });
-  await vi.advanceTimersByTimeAsync(500);
-}
-
-// a full hold, the way a finger does it: press, wait, lift — and the lift sends a tap
-async function hold(el) {
-  await press(el);
-  await fireEvent.pointerUp(el);
-  await fireEvent.click(el);
 }
 
 test('tapping a meal picks it, counts it and saves; a second tap unpicks it', async () => {

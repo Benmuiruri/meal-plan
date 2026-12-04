@@ -6,6 +6,7 @@ import { render, screen, fireEvent, within } from '@testing-library/svelte';
 import { db } from './db.js';
 import { state, flushSave, settleConfirm } from './store.svelte.js';
 import App from './App.svelte';
+import { hold } from './test-gestures.js';
 
 beforeEach(() => {
   location.hash = '#/budget';
@@ -46,14 +47,6 @@ const totals = () => document.querySelector('.totals');
 const addName = () => screen.getByPlaceholderText('Add an item');
 const addPrice = () => screen.getByPlaceholderText('KSh');
 const addButton = () => screen.getByRole('button', { name: 'Add' });
-
-// a full hold, the way a finger does it: press, wait, lift — and the lift sends a tap
-async function hold(el) {
-  await fireEvent.pointerDown(el, { button: 0, isPrimary: true, clientX: 50, clientY: 50 });
-  await vi.advanceTimersByTimeAsync(500);
-  await fireEvent.pointerUp(el);
-  await fireEvent.click(el);
-}
 
 test('the budget box shows the week\'s budget, and typing a new one moves Remaining and its colour', async () => {
   render(App);

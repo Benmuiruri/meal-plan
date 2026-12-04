@@ -1,5 +1,5 @@
 <script>
-  import { DAY_KEYS, DAY_NAMES, PICK_TARGET, lunchFor, menuReady } from './domain.js';
+  import { DAY_KEYS, DAY_NAMES, PICK_TARGET, dayBefore, lunchFor, menuReady } from './domain.js';
   import { state as app } from './store.svelte.js';
   import { mealName, saveMenu } from './meals.js';
   import { setLunch, tapToSwap } from './menu.js';
@@ -10,7 +10,7 @@
   function usualLunch(day) {
     const lunch = lunchFor(app.week.days, day);
     if (!lunch?.mealId) return 'Add a lunch';
-    return `${mealName(lunch.mealId)} — from ${DAY_NAMES[DAY_KEYS[DAY_KEYS.indexOf(day) - 1]]}'s pot`;
+    return `${mealName(lunch.mealId)} — from ${DAY_NAMES[dayBefore(day)]}'s pot`;
   }
 
   function typeLunch(day, event) {
